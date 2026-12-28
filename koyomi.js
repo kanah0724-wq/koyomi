@@ -1,5 +1,5 @@
 // こよみ — iPhoneのカレンダーとリマインダーをまとめて見る（Scriptable用）
-const VERSION = "2.0.0";
+const VERSION = "2.0.1";
 const DAY = 86400000;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -473,12 +473,12 @@ body{margin:0;color:var(--ink);font:16px "Klee One",Klee,"Hiragino Sans",sans-se
 button{font:inherit;color:inherit;background:none;border:0;padding:0}
 main{padding:calc(10px + var(--top)) 10px calc(110px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
 header{padding-left:4px;display:flex;align-items:center;gap:2px;margin-bottom:12px}
-h1{font-size:40px;line-height:1;margin:0;flex:1;font-weight:400;display:flex;align-items:baseline;gap:10px}h1 small{font-size:14px;color:var(--sub);font-weight:400;letter-spacing:.5px}
-.nav{width:42px;height:44px;display:grid;place-items:center;color:var(--ink)}.nav svg,.fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.now{height:44px;padding:0 8px;font-size:14px}
+h1{font-size:40px;line-height:1;margin:0;flex:1;font-weight:400;display:flex;align-items:baseline;gap:10px}h1 small{white-space:nowrap;font-size:13px;color:var(--sub);font-weight:400;letter-spacing:.5px}
+.nav{width:36px;height:44px;display:grid;place-items:center;color:var(--ink)}.nav svg,.fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.now{height:44px;padding:0 6px;font-size:14px;white-space:nowrap}.men{height:32px;margin-left:4px;padding:0 9px;border:1px solid var(--sub);border-radius:6px}
 .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.w{text-align:center;font-size:12px;color:var(--sub);padding:5px 0;font-weight:400}#wd{border-top:1.2px solid var(--ink)}#cal2{position:relative;padding-right:16px}#tabs{position:absolute;right:-10px;top:30px;display:grid;gap:5px}.tab{width:19px;height:46px;border-radius:5px 0 0 5px;background:color-mix(in srgb,var(--line) 75%,var(--sub));color:var(--bg);font-size:11px;justify-self:end;transition:width .2s ease}.tab.on{background:var(--clay);width:24px}
 .d{height:76px;display:flex;flex-direction:column;align-items:stretch;gap:1.5px;padding:2px 1px 0;font-weight:500;border-top:1px solid var(--line);overflow:hidden}
 .d b{width:28px;height:22px;border-radius:11px;display:grid;place-items:center;align-self:center;font-weight:400;font-size:16px;flex:none}
-.out{opacity:.3}.sun{color:var(--clay)}.sat{color:var(--sky)}.sel{background:color-mix(in srgb,var(--ink) 6%,transparent)}.today .dh{position:relative}.ring{position:absolute;left:50%;top:-3px;width:34px;height:29px;margin-left:-17px;fill:none;stroke:var(--clay);stroke-width:1.7;stroke-linecap:round;pointer-events:none}.wide .ring{left:-4px;margin:0;width:32px}
+.out{opacity:.3}.sun{color:var(--clay)}.sat{color:var(--sky)}.sel{background:color-mix(in srgb,var(--ink) 6%,transparent)}.today b{position:relative}.ring{position:absolute;left:50%;top:-2px;width:34px;height:29px;margin-left:-16px;fill:none;stroke:var(--clay);stroke-width:1.7;stroke-linecap:round;pointer-events:none}
 .c{font-size:10px;line-height:15px;height:15px;flex:none;padding:0 1px 0 2px;text-align:left;white-space:nowrap;overflow:hidden;color:var(--ink);font-weight:600;background:linear-gradient(transparent 42%,color-mix(in srgb,color-mix(in srgb,var(--c) 58%,var(--line)) 48%,transparent) 42% 94%,transparent 94%);-webkit-mask:linear-gradient(90deg,#000 calc(100% - 9px),transparent)}
 .c.m{background:none}.c.m::before{content:"";display:inline-block;width:6px;height:6px;border:1.2px solid var(--ink);border-radius:1px;margin-right:2px;vertical-align:.5px}.c.m.fin::before{background:var(--sub)}.c.fin{color:var(--sub);text-decoration:line-through;opacity:.7}.more{font-size:10px;line-height:15px;color:var(--sub);text-align:center}
 h2{font-size:19px;margin:26px 4px 8px;font-weight:600}h2 span{color:var(--clay);font-size:13px;margin-left:10px;font-weight:400}
@@ -520,7 +520,7 @@ h2 em{font-style:normal;color:var(--sub);font-size:13px;margin-left:8px;font-wei
 .sw{width:22px;height:22px;accent-color:var(--sage);margin-right:4px}.off{display:none!important}
 #msg{position:fixed;left:14px;right:14px;top:calc(10px + var(--top));background:var(--ink);color:var(--bg);border-radius:8px;padding:13px 16px;font-size:14px;display:none;z-index:9;animation:in .22s ease}
 </style></head><body><main>
-<header><h1 id="ttl"></h1><button class="now" id="now">今日</button><button class="nav" id="prev" aria-label="前の月"><svg viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></svg></button><button class="nav" id="next" aria-label="次の月"><svg viewBox="0 0 24 24"><path d="M9.500 5l7 7-7 7"/></svg></button><button class="nav" id="menu" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button></header>
+<header><h1 id="ttl"></h1><button class="now" id="now">今日</button><button class="nav" id="prev" aria-label="前の月"><svg viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></svg></button><button class="nav" id="next" aria-label="次の月"><svg viewBox="0 0 24 24"><path d="M9.500 5l7 7-7 7"/></svg></button><button class="now men" id="menu">メニュー</button></header>
 <div class="chips off" id="sets" style="margin:0 6px 8px"></div>
 <div id="cal2"><div class="g" id="wd"></div><div id="view"><div id="track"></div></div><div id="tabs"></div></div><div id="lists"><p class="none">読み込んでいます…</p></div></main>
 <button class="fab" id="addE" aria-label="追加"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -565,7 +565,7 @@ function pane(y,m){
     if(i>=35&&plus(g,35).getMonth()!==mo)return;if(wk&&i%7===0)grid.appendChild(el('div','wk',weekNo(plus(d,4))));
     var out=d.getMonth()!==mo,hol=data&&data.hol[+d],b=el('button','d'+(out?' out':'')+(d.getDay()===0||hol?' sun':d.getDay()===6?' sat':'')+(+d===+sel&&!out?' sel':'')+(+d===today?' today':''));
     b.setAttribute('data-d',+d);var dh=el('div','dh');dh.appendChild(el('b','',d.getDate()));b.appendChild(dh);
-    if(+d===today)dh.insertAdjacentHTML('beforeend','<svg class="ring" viewBox="0 0 40 34"><path d="M30 5C20 0 6 4 4 15s10 16 20 14 14-12 10-19S20 1 13 5"/></svg>');
+    if(+d===today)dh.firstChild.insertAdjacentHTML('beforeend','<svg class="ring" viewBox="0 0 40 34"><path d="M30 5C20 0 6 4 4 15s10 16 20 14 14-12 10-19S20 1 13 5"/></svg>');
     var rk=data&&data.rok[+d],wx=data&&data.wx[+d];if(wide){var sm=el('small','',rk||'');if(wx)sm.appendChild(el('i','',wx.i));dh.appendChild(sm)}
     // 3行まで。多い日は2件と「ほか○」
     var own=on(d);
