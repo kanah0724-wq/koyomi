@@ -1,5 +1,5 @@
 // こよみ — iPhoneのカレンダーとリマインダーをまとめて見る（Scriptable用）
-const VERSION = "1.3.2";
+const VERSION = "2.0.0";
 const DAY = 86400000;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -80,6 +80,7 @@ const rokuyo = (d) => { const l = lunar(d.getFullYear(), d.getMonth(), d.getDate
 
 /* ───────── 設定・色・天気 ───────── */
 const THEMES = { // [明るいとき, 暗いとき]
+  kinari: { n: "きなり", bg: ["#F7F4EC", "#262421"], card: ["#FFFDF7", "#302E2A"], ink: ["#3F3C38", "#E9E3D7"], sub: ["#7D776D", "#A39C90"], sage: ["#4A4640", "#D9D0C0"], on: ["#F7F4EC", "#262421"], clay: ["#8E2F2B", "#DB9187"], sky: ["#56707F", "#96B0BF"], line: ["#DCD5C6", "#423E38"] },
   nordic: { n: "北欧", bg: ["#F5F1E9", "#2A2926"], card: ["#FFFDF8", "#35332F"], ink: ["#3B3A36", "#EFE9DD"], sub: ["#7C766B", "#ADA596"], sage: ["#5F7359", "#9DB195"], on: ["#FFFFFF", "#23221F"], clay: ["#B05F43", "#DD9A80"], sky: ["#53758A", "#94B4C7"], line: ["#E2DACB", "#48443D"] },
   sakura: { n: "さくら", bg: ["#FBF1F0", "#2C2527"], card: ["#FFFCFB", "#393033"], ink: ["#43363A", "#F3E6E8"], sub: ["#80696F", "#B9A3A8"], sage: ["#A8506A", "#E3A0B2"], on: ["#FFFFFF", "#2C2527"], clay: ["#B8483F", "#EB9A8C"], sky: ["#53708F", "#9BB6D0"], line: ["#EDDAD9", "#4B3F43"] },
   umi: { n: "海", bg: ["#EEF4F5", "#1F282C"], card: ["#FBFEFE", "#2A353A"], ink: ["#2F3C42", "#E3EEF1"], sub: ["#63757D", "#98ABB2"], sage: ["#2F6F82", "#7FBFD1"], on: ["#FFFFFF", "#1F282C"], clay: ["#B05F43", "#DD9A80"], sky: ["#4A6FA5", "#94B4E0"], line: ["#D3E0E3", "#3A484E"] },
@@ -88,8 +89,8 @@ const THEMES = { // [明るいとき, 暗いとき]
 const fileOf = (name) => { const fm = FileManager.local(); return fm.joinPath(fm.documentsDirectory(), name); };
 function load(name, def) { try { const fm = FileManager.local(), f = fileOf(name); return fm.fileExists(f) ? { ...def, ...JSON.parse(fm.readString(f)) } : { ...def }; } catch (e) { return { ...def }; } }
 const store = (name, v) => FileManager.local().writeString(fileOf(name), JSON.stringify(v));
-let S = { theme: "nordic", rokuyo: false, week: false, weather: false, set: "", sets: [], tpl: [] };
-const theme = () => THEMES[S.theme] || THEMES.nordic;
+let S = { look: 1, theme: "kinari", rokuyo: false, week: false, weather: false, set: "", sets: [], tpl: [] };
+const theme = () => THEMES[S.theme] || THEMES.kinari;
 const css = () => { const t = theme(), v = (i) => Object.keys(t).filter((k) => k !== "n").map((k) => "--" + k + ":" + t[k][i]).join(";"); return ":root{" + v(0) + "}@media(prefers-color-scheme:dark){:root{" + v(1) + "}}"; };
 // 選んだセットのカレンダーだけにする（calId で見分ける）
 const inSet = (list, name) => { const g = S.sets.find((x) => x.name === name); return g ? list.filter((x) => g.cals.includes(x.calId)) : list; };
@@ -180,15 +181,15 @@ function whenLabel(x, now) {
 function row(box, x, now, size) {
   const r = box.addStack(); r.centerAlignContent(); r.spacing = 6;
   if (x.kind === "rem") {
-    const ring = r.addStack(); ring.size = new Size(10, 10); ring.cornerRadius = 5;
+    const ring = r.addStack(); ring.size = new Size(10, 10); ring.cornerRadius = 2;
     ring.borderWidth = 1.5; ring.borderColor = x.late ? C.clay() : new Color(x.color);
   } else {
     const slot = r.addStack(); slot.size = new Size(10, size * 2.1); slot.centerAlignContent();
-    const bar = slot.addStack(); bar.size = new Size(4, size * 2.1); bar.cornerRadius = 2; bar.backgroundColor = new Color(x.color);
+    const bar = slot.addStack(); bar.size = new Size(3, size * 2); bar.cornerRadius = 1; bar.backgroundColor = new Color(x.color);
   }
   const t = r.addStack(); t.layoutVertically();
   put(t, whenLabel(x, now), Font.mediumSystemFont(size - 2), x.late ? C.clay() : C.sub());
-  put(t, x.title, Font.semiboldSystemFont(size), C.ink());
+  put(t, x.title, Font.mediumSystemFont(size), C.ink());
   r.addSpacer();
 }
 
@@ -208,8 +209,8 @@ function month(box, now, marks, cw, ch, fs) {
       const c = line.addStack(); c.size = new Size(cw, ch); c.layoutVertically(); c.centerAlignContent();
       const a = c.addStack(); a.size = new Size(cw, fs + 6); a.centerAlignContent();
       const p = a.addStack(); p.size = new Size(fs + 8, fs + 6); p.centerAlignContent(); p.cornerRadius = (fs + 6) / 2;
-      if (isToday) p.backgroundColor = C.sage();
-      const t = put(p, String(d.getDate()), isToday ? Font.boldSystemFont(fs) : Font.mediumSystemFont(fs), isToday ? C.onSage() : dayColor(d), 1, true);
+      if (isToday) { p.borderColor = C.clay(); p.borderWidth = 1.5; }
+      const t = put(p, String(d.getDate()), isToday ? Font.boldSystemFont(fs) : Font.mediumSystemFont(fs), isToday ? C.clay() : dayColor(d), 1, true);
       t.minimumScaleFactor = 0.7; if (!inMonth) t.textOpacity = 0.3;
       const b = c.addStack(); b.size = new Size(cw, 4); b.centerAlignContent(); b.spacing = 2;
       if (inMonth) for (const col of (marks[startOf(d).getTime()] || []).slice(0, 3)) {
@@ -289,7 +290,7 @@ function buildWidget(family, events, rems, now, countOnly, sky) {
   if (family === "small") {
     w.setPadding(14, 14, 12, 12);
     const h = w.addStack(); h.bottomAlignContent(); h.spacing = 5;
-    put(h, String(now.getDate()), Font.boldRoundedSystemFont(32), dayColor(now));
+    put(h, String(now.getDate()), Font.lightSystemFont(34), dayColor(now));
     put(h, holidayOf(now) || WD[now.getDay()] + "曜日", Font.semiboldSystemFont(12), C.sub()).minimumScaleFactor = 0.7;
     h.addSpacer();
     if (todayRems) put(h, "☐" + todayRems, Font.semiboldSystemFont(12), C.sage());
@@ -317,7 +318,7 @@ function buildWidget(family, events, rems, now, countOnly, sky) {
   // large / extraLarge
   w.setPadding(16, 16, 14, 16);
   const t = w.addStack(); t.bottomAlignContent();
-  put(t, (now.getMonth() + 1) + "月", Font.boldRoundedSystemFont(22), C.ink()); t.addSpacer();
+  put(t, (now.getMonth() + 1) + "月", Font.lightSystemFont(26), C.ink()); t.addSpacer();
   put(t, [date, extra, wx].filter(Boolean).join("  "), Font.semiboldSystemFont(13), C.sub());
   w.addSpacer(4);
   const g = w.addStack(); g.layoutVertically(); month(g, now, marks, 43, 25, 13);
@@ -468,27 +469,27 @@ const HTML = String.raw`<!doctype html><html lang="ja"><head><meta charset="utf-
 :root{--top:max(env(safe-area-inset-top,0px),/*BAR*/0px)}
 </style><style id="theme">/*THEME*/</style><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;-webkit-user-select:none;user-select:none}
+body{margin:0;color:var(--ink);font:16px "Klee One",Klee,"Hiragino Sans",sans-serif;font-weight:600;-webkit-user-select:none;user-select:none;background:var(--bg) linear-gradient(color-mix(in srgb,var(--line) 42%,transparent) 1px,transparent 1px) 0 0/15px 15px;background-image:linear-gradient(color-mix(in srgb,var(--line) 42%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--line) 42%,transparent) 1px,transparent 1px)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0}
-main{padding:calc(10px + var(--top)) 8px calc(96px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
-header{padding-left:6px;display:flex;align-items:center;gap:4px;margin-bottom:6px}
-h1{font-size:26px;margin:0;flex:1}h1 small{font-size:14px;color:var(--sub);font-weight:500;margin-left:7px}
-.nav{width:44px;height:44px;font-size:24px;color:var(--sage)}.now{height:34px;padding:0 13px;border:1.5px solid var(--sage);color:var(--sage);border-radius:17px;font-size:14px;font-weight:600}
-.g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.w{text-align:center;font-size:12px;color:var(--sub);padding:4px 0}
+main{padding:calc(10px + var(--top)) 10px calc(110px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
+header{padding-left:4px;display:flex;align-items:center;gap:2px;margin-bottom:12px}
+h1{font-size:40px;line-height:1;margin:0;flex:1;font-weight:400;display:flex;align-items:baseline;gap:10px}h1 small{font-size:14px;color:var(--sub);font-weight:400;letter-spacing:.5px}
+.nav{width:42px;height:44px;display:grid;place-items:center;color:var(--ink)}.nav svg,.fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.now{height:44px;padding:0 8px;font-size:14px}
+.g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.w{text-align:center;font-size:12px;color:var(--sub);padding:5px 0;font-weight:400}#wd{border-top:1.2px solid var(--ink)}#cal2{position:relative;padding-right:16px}#tabs{position:absolute;right:-10px;top:30px;display:grid;gap:5px}.tab{width:19px;height:46px;border-radius:5px 0 0 5px;background:color-mix(in srgb,var(--line) 75%,var(--sub));color:var(--bg);font-size:11px;justify-self:end;transition:width .2s ease}.tab.on{background:var(--clay);width:24px}
 .d{height:76px;display:flex;flex-direction:column;align-items:stretch;gap:1.5px;padding:2px 1px 0;font-weight:500;border-top:1px solid var(--line);overflow:hidden}
-.d b{width:28px;height:22px;border-radius:11px;display:grid;place-items:center;align-self:center;font-weight:inherit;font-size:14px;flex:none}
-.out{opacity:.3}.sun{color:var(--clay)}.sat{color:var(--sky)}.sel{background:var(--card)}.sel b{box-shadow:inset 0 0 0 1.5px var(--sage)}.today b{background:var(--sage);color:var(--on);font-weight:700}
-.c{font-size:10px;line-height:15px;height:15px;flex:none;border-radius:3px;padding:0 2px;text-align:left;white-space:nowrap;overflow:hidden;color:var(--ink);font-weight:500;background:color-mix(in srgb,var(--c) 32%,var(--bg))}
-.c.m{background:none;box-shadow:inset 0 0 0 1px var(--c)}.c.fin{color:var(--sub);text-decoration:line-through;opacity:.7}.more{font-size:10px;line-height:15px;color:var(--sub);text-align:center}
-h2{font-size:16px;margin:18px 4px 8px}h2 span{color:var(--clay);font-size:13px;margin-left:8px;font-weight:600}
-.card{background:var(--card);border-radius:16px;overflow:hidden}
-.r{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;width:100%;text-align:left}.r+.r{border-top:1px solid var(--line)}
-.bar{width:5px;height:36px;border-radius:3px;margin:0 15px 0 9.5px;flex:none}.ck{width:44px;height:44px;margin:-4px -5px -4px -10px;display:grid;place-items:center;flex:none}
-.ck i{width:24px;height:24px;border-radius:50%;border:2px solid;display:grid;place-items:center;font-style:normal;font-size:14px}
-.t{flex:1;min-width:0}.t div{font-weight:600;overflow-wrap:anywhere}.t small{color:var(--sub);font-size:13px}.late small{color:var(--clay);font-weight:600}
-.done .t div{text-decoration:line-through;color:var(--sub);font-weight:400}.none{padding:18px;color:var(--sub);text-align:center}
-.add{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;background:var(--bg);border-top:1px solid var(--line)}
-.big{flex:1;height:50px;border-radius:25px;background:var(--sage);color:var(--on);font-weight:700}.big.b{background:none;color:var(--sage);border:2px solid var(--sage)}
+.d b{width:28px;height:22px;border-radius:11px;display:grid;place-items:center;align-self:center;font-weight:400;font-size:16px;flex:none}
+.out{opacity:.3}.sun{color:var(--clay)}.sat{color:var(--sky)}.sel{background:color-mix(in srgb,var(--ink) 6%,transparent)}.today .dh{position:relative}.ring{position:absolute;left:50%;top:-3px;width:34px;height:29px;margin-left:-17px;fill:none;stroke:var(--clay);stroke-width:1.7;stroke-linecap:round;pointer-events:none}.wide .ring{left:-4px;margin:0;width:32px}
+.c{font-size:10px;line-height:15px;height:15px;flex:none;padding:0 1px 0 2px;text-align:left;white-space:nowrap;overflow:hidden;color:var(--ink);font-weight:600;background:linear-gradient(transparent 42%,color-mix(in srgb,color-mix(in srgb,var(--c) 58%,var(--line)) 48%,transparent) 42% 94%,transparent 94%);-webkit-mask:linear-gradient(90deg,#000 calc(100% - 9px),transparent)}
+.c.m{background:none}.c.m::before{content:"";display:inline-block;width:6px;height:6px;border:1.2px solid var(--ink);border-radius:1px;margin-right:2px;vertical-align:.5px}.c.m.fin::before{background:var(--sub)}.c.fin{color:var(--sub);text-decoration:line-through;opacity:.7}.more{font-size:10px;line-height:15px;color:var(--sub);text-align:center}
+h2{font-size:19px;margin:26px 4px 8px;font-weight:600}h2 span{color:var(--clay);font-size:13px;margin-left:10px;font-weight:400}
+.card{border-top:1px solid var(--ink)}
+.r{display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 4px;width:100%;text-align:left;border-bottom:1px solid var(--line)}.tm{width:50px;flex:none;font-size:15px;font-weight:400;color:var(--sub);line-height:1.25}.tm small{display:block;font-size:11px}.late .tm{color:var(--clay)}
+.bar{width:3px;height:30px;margin:0 12px 0 9px;flex:none}.ck{width:44px;height:44px;margin:-4px -10px;display:grid;place-items:center;flex:none}
+.ck i{width:20px;height:20px;border-radius:3px;border:1.5px solid;display:grid;place-items:center;font-style:normal;font-size:14px;line-height:1}
+.t{flex:1;min-width:0}.t div{font-weight:600;overflow-wrap:anywhere}.t small{color:var(--sub);font-size:12.5px;font-weight:400}.late small{color:var(--clay)}
+.done .t div{text-decoration:line-through;color:var(--sub);font-weight:400}.none{padding:18px 4px;color:var(--sub);font-weight:400}
+.fab{position:fixed;right:22px;bottom:calc(20px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:var(--sage);color:var(--on);display:grid;place-items:center;box-shadow:0 3px 10px #0002;z-index:3}.fab svg{width:24px;height:24px}.fab:active{transform:scale(.93)}
+.big{flex:1;height:50px;border-radius:8px;background:var(--sage);color:var(--on);font-weight:600}.big.b{background:none;color:var(--ink);border:1px solid var(--sub)}.seg{display:flex;border-bottom:1px solid var(--line)}.seg button{flex:1;height:42px;color:var(--sub);font-weight:400;border-bottom:2px solid transparent;margin-bottom:-1px}.seg .on{color:var(--ink);font-weight:600;border-color:var(--clay)}
 .dim{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;z-index:5;visibility:hidden;opacity:0;transition:opacity .22s ease,visibility 0s .3s}.dim.on{visibility:visible;opacity:1;transition:opacity .22s ease}
 .dim>*{transform:translateY(100%);transition:transform .32s cubic-bezier(.22,.9,.3,1);-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.dim.on>*{transform:none}
 #view{overflow:hidden;touch-action:pan-y;transition:height .25s ease}#track{display:flex;align-items:flex-start;width:300%;transform:translate3d(-33.3333%,0,0);will-change:transform}#track>.g{width:33.3333%;flex:none}
@@ -498,32 +499,32 @@ button{transition:transform .12s ease,opacity .12s ease}button:active{opacity:.6
 .d b{transition:background .18s ease,box-shadow .18s ease}
 .shut{float:right;width:44px;height:44px;margin:-10px -8px -8px 0;font-size:22px;color:var(--sub);font-weight:400}
 .plus{float:right;color:var(--sage);font-size:14px;font-weight:700;height:32px;margin:-6px 0;padding:0 8px}
-.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.step{background:var(--card);border-radius:16px;padding:12px 10px;font-size:13px;line-height:1.5}.step svg{display:block;width:100%;height:150px;margin-bottom:8px}.step b{color:var(--sage)}
-svg text{font:600 8px -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;fill:var(--ink)}svg .wt{fill:var(--on)}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.step{background:var(--card);border:1px solid var(--line);border-radius:8px;font-weight:400;padding:12px 10px;font-size:13px;line-height:1.5}.step svg{display:block;width:100%;height:150px;margin-bottom:8px}.step b{color:var(--sage)}
+svg text{font:600 8px "Klee One",-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;fill:var(--ink)}svg .wt{fill:var(--on)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 
-form,.sheet{background:var(--bg);width:100%;max-width:620px;margin:auto auto 0;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:calc(100vh - 20px - var(--top));overflow:auto}
+form,.sheet{background:var(--bg);width:100%;max-width:620px;margin:auto auto 0;border-radius:14px 14px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:calc(100vh - 20px - var(--top));overflow:auto}
 form h3,.sheet h3{margin:0 0 2px;font-size:18px}.two{display:flex;gap:10px}.two>*{flex:1;min-width:0}
 .gw{grid-template-columns:18px repeat(7,minmax(0,1fr))}.wk{font-size:9px;color:var(--sub);text-align:center;padding-top:7px;border-top:1px solid var(--line)}
 .dh{display:flex;align-items:center;justify-content:center;height:22px;flex:none}.dh small{font-size:9px;line-height:10px;font-weight:500;color:var(--sub);margin-left:1px}.dh small i{display:block;font-style:normal;font-size:10px;line-height:12px}
-.wide .d b{width:23px;font-size:13px}
+.wide .d b{width:23px;font-size:14px}
 h2 em{font-style:normal;color:var(--sub);font-size:13px;margin-left:8px;font-weight:500}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:1px;flex:none}.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;background:var(--card);font-size:14px;font-weight:600;border:1.5px solid var(--line)}.chip.on{background:var(--sage);color:var(--on);border-color:var(--sage)}
-.quick{border:2px solid var(--sage)!important}.link{color:var(--sage);font-weight:600;font-size:14px;height:36px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:1px;flex:none}.chip{flex:none;height:36px;padding:0 13px;border-radius:6px;background:var(--card);font-size:14px;border:1px solid var(--line)}.chip.on{background:var(--sage);color:var(--on);border-color:var(--sage)}
+.quick{border:0!important;border-bottom:1.5px solid var(--ink)!important;border-radius:0!important;background:none!important;padding:0 4px!important}.link{color:var(--sage);font-weight:600;font-size:14px;height:36px}
 .sheet h4{margin:10px 2px 0;font-size:13px;color:var(--sub)}.sheet p{margin:0 2px;font-size:12px;color:var(--sub);line-height:1.6}.sheet .r{min-height:48px}
 .foot{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--bg);padding:8px 0 calc(18px + env(safe-area-inset-bottom));margin-bottom:calc(-18px - env(safe-area-inset-bottom))}
 .sw2{width:14px;height:14px;border-radius:50%;flex:none}textarea.txt{height:150px;padding:12px 14px;line-height:1.7;resize:none;font-size:15px}
-.f{position:relative;display:flex;align-items:center;justify-content:space-between;height:50px;background:var(--card);border-radius:13px;padding:0 14px;overflow:hidden}
+.f{position:relative;display:flex;align-items:center;justify-content:space-between;height:50px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 13px;overflow:hidden}
 .f span{color:var(--sub);font-size:13px}.f input[type=date],.f input[type=time],.f select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
-.txt{height:50px;width:100%;border:0;border-radius:13px;background:var(--card);color:inherit;font:inherit;padding:0 14px;-webkit-user-select:text;user-select:text;outline-color:var(--sage)}
-.sw{width:26px;height:26px;accent-color:var(--sage)}.off{display:none!important}
-#msg{position:fixed;left:14px;right:14px;top:calc(10px + var(--top));background:var(--ink);color:var(--bg);border-radius:14px;padding:13px 16px;font-size:14px;display:none;z-index:9}
+.txt{height:50px;width:100%;border:1px solid var(--line);border-radius:6px;background:var(--card);color:inherit;font:inherit;padding:0 14px;-webkit-user-select:text;user-select:text;outline-color:var(--sage)}
+.sw{width:22px;height:22px;accent-color:var(--sage);margin-right:4px}.off{display:none!important}
+#msg{position:fixed;left:14px;right:14px;top:calc(10px + var(--top));background:var(--ink);color:var(--bg);border-radius:8px;padding:13px 16px;font-size:14px;display:none;z-index:9;animation:in .22s ease}
 </style></head><body><main>
-<header><h1 id="ttl"></h1><button class="now" id="now">今日</button><button class="nav" id="prev" aria-label="前の月">‹</button><button class="nav" id="next" aria-label="次の月">›</button><button class="nav" id="menu" aria-label="メニュー">☰</button></header>
+<header><h1 id="ttl"></h1><button class="now" id="now">今日</button><button class="nav" id="prev" aria-label="前の月"><svg viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></svg></button><button class="nav" id="next" aria-label="次の月"><svg viewBox="0 0 24 24"><path d="M9.500 5l7 7-7 7"/></svg></button><button class="nav" id="menu" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button></header>
 <div class="chips off" id="sets" style="margin:0 6px 8px"></div>
-<div class="g" id="wd"></div><div id="view"><div id="track"></div></div><div id="lists"><p class="none">読み込んでいます…</p></div></main>
-<div class="add"><button class="big" id="addE">＋ 予定</button><button class="big b" id="addR">＋ リマインダー</button></div>
-<div class="dim" id="dim"><form id="form"><h3 id="ft"></h3>
+<div id="cal2"><div class="g" id="wd"></div><div id="view"><div id="track"></div></div><div id="tabs"></div></div><div id="lists"><p class="none">読み込んでいます…</p></div></main>
+<button class="fab" id="addE" aria-label="追加"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<div class="dim" id="dim"><form id="form"><h3 id="ft" class="off"></h3><div class="seg"><button type="button" id="segE">予定</button><button type="button" id="segR">リマインダー</button></div>
 <input class="txt quick" id="quick" autocomplete="off">
 <div class="chips off" id="tpls"></div>
 <input class="txt" id="title" placeholder="タイトル" autocomplete="off">
@@ -555,7 +556,7 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 function hits(x,d){var a=+d,b=+plus(d,1);if(x.s==null)return false;return x.kind==='event'?((x.s<b&&x.e>a)||(x.s>=a&&x.s<b)):(x.s>=a&&x.s<b)}
 W.forEach(function(w,i){$('wd').appendChild(el('div','w'+(i===0?' sun':i===6?' sat':''),w))});
 function weekNo(t){var y=new Date(t.getFullYear(),0,1);return Math.floor(Math.round((t-y)/864e5)/7)+1}
-var byDay={};
+var MON=['睦月','如月','弥生','卯月','皐月','水無月','文月','葉月','長月','神無月','霜月','師走'],byDay={};
 function on(d){var k=+d;return byDay[k]||(byDay[k]=(data?data.items:[]).filter(function(x){return hits(x,d)}).sort(function(a,z){return (!!a.done-!!z.done)||(z.all-a.all)||(a.s-z.s)}))}
 function pane(y,m){
   var f=new Date(y,m,1),g=plus(f,-f.getDay()),wk=data&&data.S.week,wide=data&&(data.S.rokuyo||data.S.weather),today=+day0(Date.now()),mo=f.getMonth();
@@ -564,6 +565,7 @@ function pane(y,m){
     if(i>=35&&plus(g,35).getMonth()!==mo)return;if(wk&&i%7===0)grid.appendChild(el('div','wk',weekNo(plus(d,4))));
     var out=d.getMonth()!==mo,hol=data&&data.hol[+d],b=el('button','d'+(out?' out':'')+(d.getDay()===0||hol?' sun':d.getDay()===6?' sat':'')+(+d===+sel&&!out?' sel':'')+(+d===today?' today':''));
     b.setAttribute('data-d',+d);var dh=el('div','dh');dh.appendChild(el('b','',d.getDate()));b.appendChild(dh);
+    if(+d===today)dh.insertAdjacentHTML('beforeend','<svg class="ring" viewBox="0 0 40 34"><path d="M30 5C20 0 6 4 4 15s10 16 20 14 14-12 10-19S20 1 13 5"/></svg>');
     var rk=data&&data.rok[+d],wx=data&&data.wx[+d];if(wide){var sm=el('small','',rk||'');if(wx)sm.appendChild(el('i','',wx.i));dh.appendChild(sm)}
     // 3行まで。多い日は2件と「ほか○」
     var own=on(d);
@@ -573,7 +575,8 @@ function pane(y,m){
   })(plus(g,i),i)}
   return grid}
 function draw(){
-  $('ttl').textContent=(view.m+1)+'月';$('ttl').appendChild(el('small','',view.y+'年'));
+  $('ttl').textContent=(view.m+1);$('ttl').appendChild(el('small','',MON[view.m]+'　'+view.y));
+  var tb=$('tabs');tb.textContent='';[-1,0,1,2,3,4,5].forEach(function(n){var d=new Date(view.y,view.m+n,1),b=el('button','tab'+(n?'':' on'),d.getMonth()+1);b.setAttribute('aria-label',(d.getMonth()+1)+'月');b.onclick=function(){if(fin)fin();if(Math.abs(n)===1)slide(n);else if(n)go(d.getFullYear(),d.getMonth())};tb.appendChild(b)});
   var wk=data&&data.S.week,t=$('track');$('wd').classList.toggle('gw',!!wk);
   if(!!wk!==!!$('wd').querySelector('.w0')){if(wk)$('wd').insertBefore(el('div','w0'),$('wd').firstChild);else $('wd').querySelector('.w0').remove()}
   t.style.transition='none';t.style.transform='';t.textContent='';
@@ -596,7 +599,7 @@ var dayOpen=false;
 function daySheet(keep){
   var y=$('sheet').scrollTop,s=sheet(name(sel)),t=[data.hol[+sel],info(sel)].filter(Boolean).join('　');dayOpen=true;
   if(t)s.appendChild(el('p','',t));var c=el('div','card');s.appendChild(c);rows(c,order(sel),'予定はありません');
-  var d=el('div','two foot'),a=el('button','big','＋ 予定'),b=el('button','big b','＋ リマインダー');a.onclick=function(){openForm('event')};b.onclick=function(){openForm('rem')};d.appendChild(a);d.appendChild(b);s.appendChild(d);
+  var d=el('div','two foot'),a=el('button','big','＋ この日に追加');a.onclick=function(){openForm('event')};d.appendChild(a);s.appendChild(d);
   if(keep){s.classList.remove('in');s.scrollTop=y}}
 function sec(L,title,hol,list,empty,info){
   var h=el('h2','',title);if(hol)h.appendChild(el('span','',hol));if(info)h.appendChild(el('em','',info));if(empty){var pl=el('button','plus','＋ 追加');pl.onclick=function(){openForm('event')};h.insertBefore(pl,h.firstChild)}L.appendChild(h);var c=el('div','card');L.appendChild(c);rows(c,list,empty)}
@@ -604,12 +607,13 @@ function rows(c,list,empty){
   if(!list.length)c.appendChild(el('div','none',empty));
   list.forEach(function(x){
     var ev=x.kind==='event',r=el(ev?'button':'div','r'+(x.done?' done':'')+(x.late?' late':'')),t=el('div','t'),sub;
-    if(ev){var b=el('i','bar');b.style.background=x.color;r.appendChild(b);r.onclick=function(){evSheet(x)};
-      sub=x.all?'終日':hm(x.s)+'〜'+hm(x.e);if(x.place)sub+='　'+x.place}
-    else{var k=el('button','ck');k.setAttribute('aria-label',x.done?'未完了に戻す':'完了にする');var i=el('i','',x.done?'✓':'');i.style.borderColor=x.color;if(x.done){i.style.background=x.color;i.style.color='#fff'}
-      k.appendChild(i);k.onclick=function(){k.onclick=null;i.textContent=x.done?'':'✓';i.classList.add('pop');if(!x.done){i.style.background=x.color;i.style.color='#fff'}post({type:'toggle',id:x.id})};r.appendChild(k);
-      var d=x.s==null?null:new Date(x.s);sub=d?(x.late?(d.getMonth()+1)+'/'+d.getDate()+(x.all?'':' '+hm(d))+' まで':(x.all?'この日まで':hm(d)+' まで')):'';sub+=(sub?'　':'')+x.cal}
-    t.appendChild(el('div','',x.title));t.appendChild(el('small','',sub));r.appendChild(t);c.appendChild(r)})
+    // 左に時刻、つぎに色の線か四角、右に名前
+    var dt=x.s==null?null:new Date(x.s),far=dt&&x.late&&!hits(x,sel),tm=el('div','tm',!dt?'':far?(dt.getMonth()+1)+'/'+dt.getDate():x.all?(ev?'終日':''):hm(dt));
+    if(ev&&!x.all)tm.appendChild(el('small','',hm(x.e)));else if(far&&!x.all)tm.appendChild(el('small','',hm(dt)));r.appendChild(tm);
+    if(ev){var b=el('i','bar');b.style.background='color-mix(in srgb,'+x.color+' 70%,var(--line))';r.appendChild(b);r.onclick=function(){evSheet(x)};sub=x.place}
+    else{var k=el('button','ck');k.setAttribute('aria-label',x.done?'未完了に戻す':'完了にする');var i=el('i','',x.done?'✓':'');if(x.done){i.style.background='var(--sub)';i.style.borderColor='var(--sub)';i.style.color='var(--bg)'}
+      k.appendChild(i);k.onclick=function(){k.onclick=null;i.textContent=x.done?'':'✓';i.classList.add('pop');post({type:'toggle',id:x.id})};r.appendChild(k);sub=(x.late?'期限すぎ　':'')+x.cal}
+    t.appendChild(el('div','',x.title));if(sub)t.appendChild(el('small','',sub));r.appendChild(t);c.appendChild(r)})
 }
 function go(y,m,keep){var d=new Date(y,m,1);view={y:d.getFullYear(),m:d.getMonth()};if(!keep&&(sel.getMonth()!==view.m||sel.getFullYear()!==view.y)){var n=new Date();sel=n.getMonth()===view.m&&n.getFullYear()===view.y?day0(n):d}
   draw();$('lists').className='in';ask()}
@@ -642,7 +646,7 @@ function sync(){
   $('rowDue').classList.toggle('off',ev);$('rowDate').classList.toggle('off',!due);$('rowAll').classList.toggle('off',!due);
   $('rowTime').classList.toggle('off',!due||(ev?all:!all));$('rowTo').classList.toggle('off',!ev)}
 function openForm(k,v){
-  if(!data)return;$('dim2').classList.remove('on');kind=k;var ev=k==='event',n=new Date(),h=Math.min(n.getHours()+1,22);$('ft').textContent=ev?'予定を追加':'リマインダーを追加';
+  if(!data)return;$('dim2').classList.remove('on');kind=k;$('segE').className=k==='event'?'on':'';$('segR').className=k==='event'?'':'on';var ev=k==='event',n=new Date(),h=Math.min(n.getHours()+1,22);$('ft').textContent=ev?'予定を追加':'リマインダーを追加';
   $('form').reset();$('title').value='';$('date').value=sel.getFullYear()+'-'+p2(sel.getMonth()+1)+'-'+p2(sel.getDate());$('from').value=p2(h)+':00';$('to').value=p2(h+1)+':00';
   $('allT').textContent=ev?'終日':'時刻も決める';$('fromT').textContent=ev?'開始':'時刻';
   $('cal').textContent='';(ev?data.evCals:data.rmCals).forEach(function(c){var o=el('option','',c.t);o.value=c.id;$('cal').appendChild(o)});
@@ -784,7 +788,10 @@ function evSheet(x){
   item(c,'☆ よく使う内容として保存',function(){var t={kind:'event',title:x.title,place:x.place,all:x.all,from:v.from,to:v.to,cal:x.calId,note:'',rep:''};save({tpl:data.S.tpl.filter(function(k){return k.kind!=='event'||k.title!==x.title}).concat(t)});$('dim2').classList.remove('on');toast('保存しました。「＋ 予定」の☆から使えます',3000)});
   closeBtn(s)}
 $('menu').onclick=menu;$('dim2').onclick=function(e){if(e.target===$('dim2'))$('dim2').classList.remove('on')};
-$('addE').onclick=function(){openForm('event')};$('addR').onclick=function(){openForm('rem')};
+$('addE').onclick=function(){openForm('event')};
+// 予定とリマインダーを切りかえても、書いた内容は残す
+function turn(k){if(k===kind)return;var v={title:$('title').value,note:$('note').value,date:$('date').value,from:$('from').value,to:$('to').value,rep:$('rep').value},q=$('quick').value;openForm(k,v);$('quick').value=q}
+$('segE').onclick=function(){turn('event')};$('segR').onclick=function(){turn('rem')};
 $('cancel').onclick=function(){$('dim').classList.remove('on')};$('dim').onclick=function(e){if(e.target===$('dim'))$('dim').classList.remove('on')};
 ['due','date','all','to','cal','rep'].forEach(function(i){$(i).addEventListener('input',function(){if(i==='date'&&!$('date').value)$('date').valueAsDate=new Date();sync()})});
 $('from').addEventListener('input',function(){if(kind==='event'&&$('to').value<=$('from').value){var a=$('from').value.split(':');$('to').value=+a[0]>=23?'23:59':p2(+a[0]+1)+':'+a[1]}sync()});
@@ -796,6 +803,8 @@ $('form').onsubmit=function(e){
   else if($('due').checked)o.s=all?at('00:00'):at($('from').value);
   document.activeElement.blur();$('dim').classList.remove('on');if(o.s&&d[1]-1===view.m&&d[0]===view.y)sel=day0(o.s);post(o)};
 draw();
+// 手書き風の字（Klee One）。電波がないときはiPhoneの字のまま
+var lk=document.createElement('link');lk.rel='stylesheet';lk.href='https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap';document.head.appendChild(lk);
 })();
 </script></body></html>`;
 
@@ -806,6 +815,7 @@ module.exports.uniq = uniq;
 module.exports.rokuyo = rokuyo;
 module.exports.run = async () => {
   S = load("koyomi-settings.json", S);
+  if (S.look !== 2) { S.look = 2; S.theme = "kinari"; } // 手帳のデザインにした版から、最初は「きなり」
   if (config.runsInWidget || config.runsInAccessoryWidget) await runWidget();
   else await runApp();
   Script.complete();
