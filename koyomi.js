@@ -1,5 +1,5 @@
 // こよみ — iPhoneのカレンダーとリマインダーをまとめて見る（Scriptable用）
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 const DAY = 86400000;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -324,15 +324,16 @@ const HTML = String.raw`<!doctype html><html lang="ja"><head><meta charset="utf-
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0}
-main{padding:calc(10px + var(--top)) 14px calc(96px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
-header{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+main{padding:calc(10px + var(--top)) 8px calc(96px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
+header{padding-left:6px;display:flex;align-items:center;gap:4px;margin-bottom:6px}
 h1{font-size:26px;margin:0;flex:1}h1 small{font-size:14px;color:var(--sub);font-weight:500;margin-left:7px}
 .nav{width:44px;height:44px;font-size:24px;color:var(--sage)}.now{height:34px;padding:0 13px;border:1.5px solid var(--sage);color:var(--sage);border-radius:17px;font-size:14px;font-weight:600}
-.g{display:grid;grid-template-columns:repeat(7,1fr)}.w{text-align:center;font-size:12px;color:var(--sub);padding:4px 0}
-.d{height:46px;display:flex;flex-direction:column;align-items:center;padding-top:4px;font-weight:500}
-.d b{width:32px;height:30px;border-radius:15px;display:grid;place-items:center;font-weight:inherit;font-size:17px}
-.out{opacity:.3}.sun{color:var(--clay)}.sat{color:var(--sky)}.sel b{box-shadow:inset 0 0 0 2px var(--sage)}.today b{background:var(--sage);color:var(--on);font-weight:700}
-.dots{display:flex;gap:3px;height:6px;margin-top:3px}.dots i{width:5px;height:5px;border-radius:50%}
+.g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.w{text-align:center;font-size:12px;color:var(--sub);padding:4px 0}
+.d{height:76px;display:flex;flex-direction:column;align-items:stretch;gap:1.5px;padding:2px 1px 0;font-weight:500;border-top:1px solid var(--line);overflow:hidden}
+.d b{width:28px;height:22px;border-radius:11px;display:grid;place-items:center;align-self:center;font-weight:inherit;font-size:14px;flex:none}
+.out{opacity:.3}.sun{color:var(--clay)}.sat{color:var(--sky)}.sel{background:var(--card)}.sel b{box-shadow:inset 0 0 0 1.5px var(--sage)}.today b{background:var(--sage);color:var(--on);font-weight:700}
+.c{font-size:10px;line-height:15px;height:15px;flex:none;border-radius:3px;padding:0 2px;text-align:left;white-space:nowrap;overflow:hidden;color:var(--ink);font-weight:500;background:color-mix(in srgb,var(--c) 32%,var(--bg))}
+.c.m{background:none;box-shadow:inset 0 0 0 1px var(--c)}.c.x{color:var(--sub);text-decoration:line-through;opacity:.7}.more{font-size:10px;line-height:15px;color:var(--sub);text-align:center}
 h2{font-size:16px;margin:18px 4px 8px}h2 span{color:var(--clay);font-size:13px;margin-left:8px;font-weight:600}
 .card{background:var(--card);border-radius:16px;overflow:hidden}
 .r{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;width:100%;text-align:left}.r+.r{border-top:1px solid var(--line)}
@@ -384,9 +385,12 @@ function draw(){
   for(var i=0;i<42;i++){(function(d){
     if(i>=35&&d.getMonth()!==view.m)return;
     var hol=data&&data.hol[+d],b=el('button','d'+(d.getMonth()!==view.m?' out':'')+(d.getDay()===0||hol?' sun':d.getDay()===6?' sat':'')+(+d===+sel?' sel':'')+(+d===today?' today':''));
-    b.appendChild(el('b','',d.getDate()));var o=el('div','dots'),seen=[];
-    items.forEach(function(x){if(!x.done&&hits(x,d)&&seen.indexOf(x.color)<0&&seen.length<4){seen.push(x.color);var k=el('i');k.style.background=x.color;o.appendChild(k)}});
-    b.appendChild(o);b.onclick=function(){sel=d;if(d.getMonth()!==view.m)go(d.getFullYear(),d.getMonth());else draw()};grid.appendChild(b)
+    b.appendChild(el('b','',d.getDate()));
+    // 3行まで。多い日は2件と「ほか○」。終わったリマインダーは最後
+    var own=items.filter(function(x){return hits(x,d)}).sort(function(a,z){return (!!a.done-!!z.done)||(z.all-a.all)||(a.s-z.s)});
+    own.slice(0,own.length>3?2:3).forEach(function(x){var k=el('span','c'+(x.kind==='rem'?' m':'')+(x.done?' x':''),x.title);k.style.setProperty('--c',x.color);b.appendChild(k)});
+    if(own.length>3)b.appendChild(el('span','more','ほか'+(own.length-2)));
+    b.onclick=function(){sel=d;if(d.getMonth()!==view.m)go(d.getFullYear(),d.getMonth());else draw()};grid.appendChild(b)
   })(plus(g,i))}
   if(!data)return;
   var L=$('lists');L.textContent='';
