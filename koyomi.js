@@ -1,5 +1,5 @@
 // こよみ — iPhoneのカレンダーとリマインダーをまとめて見る（Scriptable用）
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const DAY = 86400000;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -319,12 +319,12 @@ async function runApp() {
 const HTML = String.raw`<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>
-:root{--bg:#F5F1E9;--card:#FFFDF8;--ink:#3B3A36;--sub:#7C766B;--sage:#5F7359;--on:#fff;--clay:#B05F43;--sky:#53758A;--line:#E2DACB}
+:root{--top:env(safe-area-inset-top,0px);--bg:#F5F1E9;--card:#FFFDF8;--ink:#3B3A36;--sub:#7C766B;--sage:#5F7359;--on:#fff;--clay:#B05F43;--sky:#53758A;--line:#E2DACB}
 @media(prefers-color-scheme:dark){:root{--bg:#2A2926;--card:#35332F;--ink:#EFE9DD;--sub:#ADA596;--sage:#9DB195;--on:#23221F;--clay:#DD9A80;--sky:#94B4C7;--line:#48443D}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0}
-main{padding:10px 14px calc(96px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
+main{padding:calc(10px + var(--top)) 14px calc(96px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
 header{display:flex;align-items:center;gap:4px;margin-bottom:6px}
 h1{font-size:26px;margin:0;flex:1}h1 small{font-size:14px;color:var(--sub);font-weight:500;margin-left:7px}
 .nav{width:44px;height:44px;font-size:24px;color:var(--sage)}.now{height:34px;padding:0 13px;border:1.5px solid var(--sage);color:var(--sage);border-radius:17px;font-size:14px;font-weight:600}
@@ -343,13 +343,13 @@ h2{font-size:16px;margin:18px 4px 8px}h2 span{color:var(--clay);font-size:13px;m
 .add{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;background:var(--bg);border-top:1px solid var(--line)}
 .big{flex:1;height:50px;border-radius:25px;background:var(--sage);color:var(--on);font-weight:700}.big.b{background:none;color:var(--sage);border:2px solid var(--sage)}
 #dim{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end}#dim.on{display:flex}
-form{background:var(--bg);width:100%;max-width:620px;margin:auto auto 0;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:92vh;overflow:auto}
+form{background:var(--bg);width:100%;max-width:620px;margin:auto auto 0;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:calc(100vh - 20px - var(--top));overflow:auto}
 form h3{margin:0 0 2px;font-size:18px}.two{display:flex;gap:10px}.two>*{flex:1;min-width:0}
 .f{position:relative;display:flex;align-items:center;justify-content:space-between;height:50px;background:var(--card);border-radius:13px;padding:0 14px;overflow:hidden}
 .f span{color:var(--sub);font-size:13px}.f input[type=date],.f input[type=time],.f select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
 .txt{height:50px;width:100%;border:0;border-radius:13px;background:var(--card);color:inherit;font:inherit;padding:0 14px;-webkit-user-select:text;user-select:text;outline-color:var(--sage)}
 .sw{width:26px;height:26px;accent-color:var(--sage)}.off{display:none!important}
-#msg{position:fixed;left:14px;right:14px;top:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:13px 16px;font-size:14px;display:none;z-index:9}
+#msg{position:fixed;left:14px;right:14px;top:calc(10px + var(--top));background:var(--ink);color:var(--bg);border-radius:14px;padding:13px 16px;font-size:14px;display:none;z-index:9}
 </style></head><body><main>
 <header><h1 id="ttl"></h1><button class="now" id="now">今日</button><button class="nav" id="prev" aria-label="前の月">‹</button><button class="nav" id="next" aria-label="次の月">›</button></header>
 <div class="g" id="wd"></div><div class="g" id="grid"></div><div id="lists"><p class="none">読み込んでいます…</p></div></main>
@@ -437,6 +437,9 @@ $('form').onsubmit=function(e){
   if(ev){if(!all&&$('to').value<=$('from').value){toast('終了を開始より後にしてください',2500);return}o.s=all?at('00:00'):at($('from').value);o.e=all?at('23:59'):at($('to').value)}
   else if($('due').checked)o.s=all?at('00:00'):at($('from').value);
   document.activeElement.blur();$('dim').classList.remove('on');if(o.s&&d[1]-1===view.m&&d[0]===view.y)sel=day0(o.s);post(o)};
+// 画面いっぱいに出るiPhoneでは、上に × と共有ボタンが重なるので、その分（約104pt）を空ける
+function fit(){var full=window.innerHeight>=Math.max(screen.height,screen.width)-2;document.documentElement.style.setProperty('--top',full?'max(env(safe-area-inset-top,0px),104px)':'env(safe-area-inset-top,0px)')}
+fit();window.addEventListener('resize',function(){if(!$('dim').classList.contains('on'))fit()});
 draw();
 })();
 </script></body></html>`;
