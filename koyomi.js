@@ -1,5 +1,5 @@
 // こよみ — iPhoneのカレンダーとリマインダーをまとめて見る（Scriptable用）
-const VERSION = "1.3.1";
+const VERSION = "1.3.2";
 const DAY = 86400000;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -118,14 +118,24 @@ const gridStart = (y, m) => { const f = new Date(y, m, 1); return addDays(f, -f.
 const onDay = (s, e, day) => { const a = startOf(day), b = addDays(a, 1); return (s < b && e > a) || (s >= a && s < b); };
 const hex = (c) => { try { return "#" + c.color.hex.replace("#", "").slice(0, 6); } catch (e) { return "#7A8B74"; } };
 
-async function readEvents(from, to) {
-  const list = await CalendarEvent.between(from, to);
+// 祝日カレンダーがいくつも入っていると同じ祝日が並ぶので、1つにまとめる。
+// カレンダーごとに終わりの時刻や名前の書き方が少し違うので、そろえてから比べる
+function uniq(list) {
   const seen = new Set();
   return list.filter((e) => {
-    if (!e.isAllDay) return true;
-    const k = e.title + startOf(e.startDate).getTime() + "/" + startOf(e.endDate).getTime();
-    return !seen.has(k) && seen.add(k);
-  }).map((e) => ({
+    const s = e.startDate, end = new Date(Math.max(e.endDate.getTime() - 1000, s.getTime()));
+    const whole = e.isAllDay || (s.getTime() === startOf(s).getTime() && e.endDate - s >= DAY - 60000);
+    if (!whole) return true;
+    const name = (e.title || "").normalize("NFKC").replace(/\s|[()「」【】・:]|祝日|休日/g, ""), hol = holidayOf(s);
+    const h = hol && hol.replace("休日", "");
+    const isHol = h && same(s, end) && (name === h || (h === "振替" && name.includes("振替")) || (hol === "国民の休日" && name === "国民の"));
+    const key = startOf(s).getTime() + (isHol ? "/祝日" : "/" + startOf(end).getTime() + "/" + (name || e.title));
+    return !seen.has(key) && seen.add(key);
+  });
+}
+async function readEvents(from, to) {
+  const list = await CalendarEvent.between(from, to);
+  return uniq(list).map((e) => ({
     kind: "event", id: e.identifier, title: e.title || "（無題）", s: e.startDate, e: e.endDate,
     all: e.isAllDay, place: e.location || "", color: hex(e.calendar), cal: e.calendar.title, calId: e.calendar.identifier,
   }));
@@ -378,7 +388,7 @@ async function runApp() {
     const wx = {};
     for (const k of Object.keys(sky)) { const [i, t] = SKY(sky[k].c); wx[k] = { i, t, hi: sky[k].hi, lo: sky[k].lo }; }
     await call("kData", {
-      y, m, hol, rok, wx, S, css: css(), themes: Object.keys(THEMES).map((k) => ({ id: k, n: THEMES[k].n, c: THEMES[k].sage[0], b: THEMES[k].bg[0] })), allCals,
+      y, m, hol, rok, wx, S, ver: VERSION, css: css(), themes: Object.keys(THEMES).map((k) => ({ id: k, n: THEMES[k].n, c: THEMES[k].sage[0], b: THEMES[k].bg[0] })), allCals,
       items: inSet([...events, ...open.map(toRem), ...done.map(toRem)], S.set).map(pack),
       evCals: evCals.map((c) => ({ id: c.identifier, t: c.title })), rmCals: rmCals.map((c) => ({ id: c.identifier, t: c.title })),
     });
@@ -400,7 +410,7 @@ async function runApp() {
     if (a.type === "icon") { Pasteboard.copy("scriptable:///run/" + encodeURIComponent(Script.name())); Safari.open("shortcuts://create-shortcut"); return; }
     if (a.type === "search") {
       const now = new Date(), q = a.q.toLowerCase();
-      const ev = (await CalendarEvent.between(addDays(now, -365), addDays(now, 365))).filter((e) => [e.title, e.location, e.notes].join("\n").toLowerCase().includes(q));
+      const ev = uniq(await CalendarEvent.between(addDays(now, -365), addDays(now, 365))).filter((e) => [e.title, e.location, e.notes].join("\n").toLowerCase().includes(q));
       const rm = (await Reminder.allIncomplete()).filter((x) => [x.title, x.notes].join("\n").toLowerCase().includes(q)).map(toRem);
       const list = [...ev.map((e) => ({ kind: "event", title: e.title || "（無題）", s: e.startDate, all: e.isAllDay, place: e.location || "", color: hex(e.calendar), cal: e.calendar.title })), ...rm];
       const far = (x) => (x.s ? Math.abs(x.s - now) + (x.s < startOf(now) ? 400 * DAY : 0) : 0); // これから先を近い順に、そのあと過去
@@ -699,7 +709,7 @@ function menu(){
   data.themes.forEach(function(t){var b=el('button','chip'+(data.S.theme===t.id?' on':''),t.n);b.onclick=function(){[].forEach.call(c.children,function(x){x.classList.toggle('on',x===b)});save({theme:t.id})};c.appendChild(b)});
   if(data.S.tpl.length){s.appendChild(el('h4','','よく使う内容'));c=el('div','card');s.appendChild(c);
     data.S.tpl.forEach(function(t){var r=el('div','r');r.appendChild(el('div','t','☆ '+t.title));var b=el('button','link','消す');b.onclick=function(){save({tpl:data.S.tpl.filter(function(x){return x.kind!==t.kind||x.title!==t.title})});menu()};r.appendChild(b);c.appendChild(r)})}
-  if(data.S.weather)s.appendChild(el('p','','天気：Open-Meteo.com'));
+  s.appendChild(el('p','','こよみ '+data.ver+(data.S.weather?'　／　天気：Open-Meteo.com':'')));
   closeBtn(s)}
 // 置き方の絵。P＝iPhoneのわく、T＝指の印
 function P(x){return '<svg viewBox="0 0 100 150"><rect x="14" y="2" width="72" height="146" rx="11" fill="var(--bg)" stroke="var(--sub)" stroke-width="1.5"/>'+x+'</svg>'}
@@ -792,6 +802,7 @@ draw();
 module.exports.VERSION = VERSION;
 module.exports.holidays = holidays;
 module.exports.lunar = lunar;
+module.exports.uniq = uniq;
 module.exports.rokuyo = rokuyo;
 module.exports.run = async () => {
   S = load("koyomi-settings.json", S);
