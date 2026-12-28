@@ -1,5 +1,5 @@
 // こよみ — iPhoneのカレンダーとリマインダーをまとめて見る（Scriptable用）
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 const DAY = 86400000;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -120,7 +120,12 @@ const hex = (c) => { try { return "#" + c.color.hex.replace("#", "").slice(0, 6)
 
 async function readEvents(from, to) {
   const list = await CalendarEvent.between(from, to);
-  return list.map((e) => ({
+  const seen = new Set();
+  return list.filter((e) => {
+    if (!e.isAllDay) return true;
+    const k = e.title + startOf(e.startDate).getTime() + "/" + startOf(e.endDate).getTime();
+    return !seen.has(k) && seen.add(k);
+  }).map((e) => ({
     kind: "event", id: e.identifier, title: e.title || "（無題）", s: e.startDate, e: e.endDate,
     all: e.isAllDay, place: e.location || "", color: hex(e.calendar), cal: e.calendar.title, calId: e.calendar.identifier,
   }));
@@ -357,7 +362,7 @@ function freeText(events, o, now) {
 
 async function runApp() {
   const wv = new WebView();
-  await wv.loadHTML(HTML.replace("/*THEME*/", css()));
+  await wv.loadHTML(HTML.replace("/*THEME*/", css()).replace("/*BAR*/0px", parseInt(Device.systemVersion()) >= 26 ? "112px" : "0px"));
   let shown = new Date(), remMap = {}, evCals = [], rmCals = [], allCals = [], sky = {};
   const pack = (x) => ({ ...x, s: x.s ? x.s.getTime() : null, e: x.e ? x.e.getTime() : null, late: x.kind === "rem" && isLate(x, new Date()) });
   const call = (fn, data) => wv.evaluateJavaScript("window." + fn + "(" + JSON.stringify(data).replace(/\u2028|\u2029/g, " ") + ");0");
@@ -450,7 +455,7 @@ async function runApp() {
 const HTML = String.raw`<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>
-:root{--top:env(safe-area-inset-top,0px)}
+:root{--top:max(env(safe-area-inset-top,0px),/*BAR*/0px)}
 </style><style id="theme">/*THEME*/</style><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;-webkit-user-select:none;user-select:none}
@@ -464,7 +469,7 @@ h1{font-size:26px;margin:0;flex:1}h1 small{font-size:14px;color:var(--sub);font-
 .d b{width:28px;height:22px;border-radius:11px;display:grid;place-items:center;align-self:center;font-weight:inherit;font-size:14px;flex:none}
 .out{opacity:.3}.sun{color:var(--clay)}.sat{color:var(--sky)}.sel{background:var(--card)}.sel b{box-shadow:inset 0 0 0 1.5px var(--sage)}.today b{background:var(--sage);color:var(--on);font-weight:700}
 .c{font-size:10px;line-height:15px;height:15px;flex:none;border-radius:3px;padding:0 2px;text-align:left;white-space:nowrap;overflow:hidden;color:var(--ink);font-weight:500;background:color-mix(in srgb,var(--c) 32%,var(--bg))}
-.c.m{background:none;box-shadow:inset 0 0 0 1px var(--c)}.c.x{color:var(--sub);text-decoration:line-through;opacity:.7}.more{font-size:10px;line-height:15px;color:var(--sub);text-align:center}
+.c.m{background:none;box-shadow:inset 0 0 0 1px var(--c)}.c.fin{color:var(--sub);text-decoration:line-through;opacity:.7}.more{font-size:10px;line-height:15px;color:var(--sub);text-align:center}
 h2{font-size:16px;margin:18px 4px 8px}h2 span{color:var(--clay);font-size:13px;margin-left:8px;font-weight:600}
 .card{background:var(--card);border-radius:16px;overflow:hidden}
 .r{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;width:100%;text-align:left}.r+.r{border-top:1px solid var(--line)}
@@ -481,7 +486,7 @@ h2{font-size:16px;margin:18px 4px 8px}h2 span{color:var(--clay);font-size:13px;m
 .in{animation:in .24s ease both}.pop{animation:pop .28s ease}
 button{transition:transform .12s ease,opacity .12s ease}button:active{opacity:.6}.big:active,.chip:active,.now:active,.nav:active{transform:scale(.95)}
 .d b{transition:background .18s ease,box-shadow .18s ease}
-.x{float:right;width:44px;height:44px;margin:-10px -8px -8px 0;font-size:22px;color:var(--sub);font-weight:400}
+.shut{float:right;width:44px;height:44px;margin:-10px -8px -8px 0;font-size:22px;color:var(--sub);font-weight:400}
 .plus{float:right;color:var(--sage);font-size:14px;font-weight:700;height:32px;margin:-6px 0;padding:0 8px}
 .steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.step{background:var(--card);border-radius:16px;padding:12px 10px;font-size:13px;line-height:1.5}.step svg{display:block;width:100%;height:150px;margin-bottom:8px}.step b{color:var(--sage)}
 svg text{font:600 8px -apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;fill:var(--ink)}svg .wt{fill:var(--on)}
@@ -552,7 +557,7 @@ function pane(y,m){
     var rk=data&&data.rok[+d],wx=data&&data.wx[+d];if(wide){var sm=el('small','',rk||'');if(wx)sm.appendChild(el('i','',wx.i));dh.appendChild(sm)}
     // 3行まで。多い日は2件と「ほか○」
     var own=on(d);
-    own.slice(0,own.length>3?2:3).forEach(function(x){var k=el('span','c'+(x.kind==='rem'?' m':'')+(x.done?' x':''),x.title);k.style.setProperty('--c',x.color);b.appendChild(k)});
+    own.slice(0,own.length>3?2:3).forEach(function(x){var k=el('span','c'+(x.kind==='rem'?' m':'')+(x.done?' fin':''),x.title);k.style.setProperty('--c',x.color);b.appendChild(k)});
     if(own.length>3)b.appendChild(el('span','more','ほか'+(own.length-2)));
     grid.appendChild(b)
   })(plus(g,i),i)}
@@ -681,7 +686,7 @@ $('keep').onclick=function(){
 function save(o){Object.assign(data.S,o);post({type:'settings',S:o})}
 
 /* メニュー */
-function sheet(title){var s=$('sheet');s.textContent='';dayOpen=false;var h=el('h3','',title),x=el('button','x','✕');x.setAttribute('aria-label','とじる');x.onclick=function(){$('dim2').classList.remove('on')};h.insertBefore(x,h.firstChild);s.appendChild(h);$('dim2').classList.add('on');s.scrollTop=0;return s}
+function sheet(title){var s=$('sheet');s.textContent='';dayOpen=false;var h=el('h3','',title),x=el('button','shut','✕');x.setAttribute('aria-label','とじる');x.onclick=function(){$('dim2').classList.remove('on')};h.insertBefore(x,h.firstChild);s.appendChild(h);$('dim2').classList.add('on');s.scrollTop=0;return s}
 function closeBtn(s,label,fn){var d=el('div','two foot'),b=el('button','big b',label||'とじる');b.onclick=fn||function(){$('dim2').classList.remove('on')};d.appendChild(b);s.appendChild(d);return d}
 function item(c,text,fn,sub){var r=el('button','r'),t=el('div','t');t.appendChild(el('div','',text));if(sub)t.appendChild(el('small','',sub));r.appendChild(t);r.onclick=fn;c.appendChild(r);return r}
 function sw(c,text,on,fn,sub){var l=el('label','r'),t=el('div','t'),i=el('input','sw');i.type='checkbox';i.checked=on;t.appendChild(el('div','',text));if(sub)t.appendChild(el('small','',sub));l.appendChild(t);l.appendChild(i);i.onchange=function(){fn(i.checked)};c.appendChild(l);return l}
@@ -780,9 +785,6 @@ $('form').onsubmit=function(e){
   if(ev){if(!all&&$('to').value<=$('from').value){toast('終了を開始より後にしてください',2500);return}o.s=all?at('00:00'):at($('from').value);o.e=all?at('23:59'):at($('to').value)}
   else if($('due').checked)o.s=all?at('00:00'):at($('from').value);
   document.activeElement.blur();$('dim').classList.remove('on');if(o.s&&d[1]-1===view.m&&d[0]===view.y)sel=day0(o.s);post(o)};
-// 画面いっぱいに出るiPhoneでは、上に × と共有ボタンが重なるので、その分（約104pt）を空ける
-function fit(){var full=window.innerHeight>=Math.max(screen.height,screen.width)-2;document.documentElement.style.setProperty('--top',full?'max(env(safe-area-inset-top,0px),104px)':'env(safe-area-inset-top,0px)')}
-fit();window.addEventListener('resize',function(){if(!document.querySelector('.dim.on'))fit()});
 draw();
 })();
 </script></body></html>`;
